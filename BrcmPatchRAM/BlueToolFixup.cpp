@@ -613,14 +613,17 @@ static void pluginStart() {
             uint32_t state = 3;
             if (from) {
                 patcher.clearError();
-                const mach_vm_address_t routed = patcher.routeFunctionLong(from, reinterpret_cast<mach_vm_address_t>(patched_apfs_verify), true);
-                const bool ok = patcher.getError() == KernelPatcher::Error::NoError && routed != 0 && routed != static_cast<mach_vm_address_t>(EINVAL);
-                orig_apfs_verify = ok ? routed : 0;
-                state = ok ? 1 : 0;
+                KernelPatcher::RouteRequest apfsRoute(nullptr, patched_apfs_verify, orig_apfs_verify);
+                apfsRoute.from = from;
+                const bool ok = patcher.routeMultipleLong(index, &apfsRoute, 1, address, size) &&
+                                orig_apfs_verify != 0 &&
+                                orig_apfs_verify != static_cast<mach_vm_address_t>(EINVAL);
                 if (!ok) {
+                    orig_apfs_verify = 0;
                     SYSLOG(MODULE_SHORT, "apfs verify: failed to route _apfs_vnop_verify");
                     patcher.clearError();
                 }
+                state = ok ? 1 : 0;
             } else {
                 SYSLOG(MODULE_SHORT, "apfs verify: skipped (no early address and no keepsyms=1)");
             }
